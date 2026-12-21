@@ -8,6 +8,16 @@ Built as a microservices portfolio project.
 
 ---
 
+## 🛬 Florentin Planes for Windows
+
+A tiny airport board that slides out on your desktop when a plane flies over.
+
+<a href="desktop/README.md"><img src="desktop/docs/demo.gif" width="420" alt="Florentin Planes"></a>
+
+**[⬇ Download for Windows](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Setup.exe)** · [How to install, with pictures](desktop/README.md) · [Инструкция на русском](desktop/README.ru.md)
+
+---
+
 ## 🏗️ Architecture
 ```
 ┌─────────────┐     ┌───────┐     ┌─────────────┐     ┌──────────┐
