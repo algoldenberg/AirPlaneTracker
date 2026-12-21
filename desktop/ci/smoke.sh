@@ -18,7 +18,9 @@ sleep 5; alive start; shot 1-flight; mem shown
 /tmp/mouse move 200 110; sleep 0.5; /tmp/mouse click 200 110; sleep 2; alive open; shot 2-open; mem open
 /tmp/mouse drag 200 110 760 300; sleep 1; alive drag; shot 3-dragged
 /tmp/mouse scroll 3; sleep 1; alive zoom; shot 4-zoomed
-/tmp/mouse move 400 700; sleep 14; alive hide; shot 5-hidden; mem hidden
+for i in $(seq 20); do /tmp/mouse click 760 300; sleep 0.6; done; alive toggles; mem "after 20 toggles"
+/tmp/mouse move 400 700; sleep 14; alive hide; shot 5-hidden; mem hidden; sleep 15; mem "hidden +15 s"
+/tmp/mouse move 1022 300; sleep 1.5; shot 6-peek
 defaults read online.roshpinaoverhead.desktop || true
 cat ~/Library/LaunchAgents/online.roshpinaoverhead.desktop.plist
 kill $PID; sleep 1

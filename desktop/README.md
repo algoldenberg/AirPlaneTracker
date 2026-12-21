@@ -2,20 +2,24 @@
 
 # Florentin Planes
 
-**A tiny airport board for your Windows desktop.**
+**A tiny airport board for your Windows or Mac desktop.**
 When a plane flies low over Florentin, Tel Aviv, on its way to land, the board slides out and tells you who it is and where it came from.
 
 <img src="docs/demo.gif" width="460" alt="The board slides out, the letters flip, and a click opens the details">
 
-### [⬇ Download for Windows](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Setup.exe)
+### [⬇ Download for Windows](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Setup.exe) &nbsp; · &nbsp; [⬇ Download for Mac](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Mac.zip)
 
-Windows 10 or 11 · free · under 1 MB · [Русская версия](README.ru.md)
+Windows 10 or 11 · macOS 11 or newer · free · under 1 MB · [Русская версия](README.ru.md)
 
 </div>
 
 ## How to install
 
-You don't need to know anything about computers. It takes about a minute.
+You don't need to know anything about computers. It takes a couple of minutes.
+
+**[I have Windows](#windows)** · **[I have a Mac](#mac)**
+
+### Windows
 
 **1.** Press **[Download for Windows](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Setup.exe)**. A file called `FlorentinPlanes-Setup.exe` lands in your Downloads folder.
 
@@ -33,13 +37,29 @@ You don't need to know anything about computers. It takes about a minute.
 
 From now on it starts by itself together with Windows.
 
+### Mac
+
+**1.** Press **[Download for Mac](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Mac.zip)**. `FlorentinPlanes-Mac.zip` lands in your Downloads folder.
+
+**2.** Double-click it. The **Florentin Planes** app with a yellow plane appears next to it.
+
+**3.** Drag the app into the **Applications** folder. This matters: from Downloads it can't start by itself.
+
+**4.** Open **Applications** and double-click **Florentin Planes**. The Mac will say that it can't check the app. Press **Done** (or **Cancel**), not "Move to Trash".
+
+**5.** Open the Apple menu **→ System Settings → Privacy & Security**, scroll down and press **Open Anyway** next to "Florentin Planes". Confirm with your password or fingerprint. You only do this once.
+
+> **Why?** Apple asks this about every app without a paid Apple signature. This one doesn't have it. The whole code is open in this repository. Only do this for a file you downloaded from this page.
+
+The board slides out with `WAITING FOR PLANES`, and a small plane appears at the top of the screen, near the clock. Done!
+
 ## How to use it
 
 You don't have to do anything. A plane comes, the board slides out for 10 seconds, then hides.
 
 <img src="docs/desktop.png" width="720" alt="The board in the corner of the desktop">
 
-**Want to see it right now?** Move the mouse to the top left corner of the desktop and hold it there for a moment. If there is no plane, you will see this:
+**Want to see it right now?** Move the mouse to the top left corner of the screen and hold it there for a moment. If there is no plane, you will see this:
 
 <img src="docs/waiting.png" width="720" alt="Waiting for planes">
 
@@ -52,7 +72,7 @@ You don't have to do anything. A plane comes, the board slides out for 10 second
 | **1** | **Click the board** to open the details: city, airline, aircraft, altitude, speed. Click again to close them |
 | **2** | Sound on or off |
 | **3** | Hide the board |
-| **4** | Pull this corner to make the board bigger or smaller. The mouse wheel does the same |
+| **4** | Pull this corner to make the board bigger or smaller. The mouse wheel does the same (on a Mac, two fingers on the trackpad) |
 | **5** | Grab the board anywhere and **drag it to any edge of the screen**. It will live and hide there |
 
 Buttons 2 and 3 appear when the mouse is over the board.
@@ -65,7 +85,7 @@ Classic flipping board or pixel retro, each with its own sounds.
 
 ### All the settings
 
-Find the little yellow plane near the clock (it may be hidden behind the **^** arrow) and click it with the **right** mouse button:
+**Windows:** find the little yellow plane near the clock (it may be hidden behind the **^** arrow) and click it with the **right** mouse button.<br>**Mac:** click the little plane at the top of the screen.
 
 | Menu | What it does |
 |---|---|
@@ -76,7 +96,7 @@ Find the little yellow plane near the clock (it may be hidden behind the **^** a
 | Sound | Off, quiet, medium, loud |
 | Reset size and position | Puts the board back in the top left corner |
 | Pause notifications | The board stops popping up by itself |
-| Start with Windows | Start automatically or not |
+| Start with Windows / Start at login | Start automatically or not |
 | Check for updates | Looks for a new version |
 | Quit | Closes the program |
 
@@ -95,7 +115,7 @@ Some planes, private and military ones for example, hide where they are going.
 The board will say `UPDATE AVAILABLE`. Click it, download the new file and run it the same way. Your settings stay.
 
 **How do I remove it?**
-Windows **Settings → Apps → Installed apps → Florentin Planes → Uninstall**.
+**Windows:** Settings → Apps → Installed apps → Florentin Planes → Uninstall.<br>**Mac:** turn off **Start at login** in the menu, choose **Quit**, then drag the app from Applications to the Trash.
 
 **My antivirus doesn't like it.**
 That happens with new unsigned programs. If you are not sure, don't run it, and [tell me about it](https://github.com/algoldenberg/AirPlaneTracker/issues).

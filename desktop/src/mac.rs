@@ -105,7 +105,13 @@ define_class!(
 
         #[unsafe(method(drawRect:))]
         fn draw_rect(&self, _r: NSRect) {
-            if let Some(Some(rep)) = with(|a| bitmap(&a.view.canvas)) { rep.drawInRect(self.bounds()); }
+            if let Some(Some(rep)) = with(|a| bitmap(&a.view.canvas)) {
+                // Координаты вида идут сверху вниз; без respectFlipped картинка ложится вверх ногами
+                unsafe {
+                    rep.drawInRect_fromRect_operation_fraction_respectFlipped_hints(
+                        self.bounds(), NSRect::ZERO, NSCompositingOperation::SourceOver, 1.0, true, None);
+                }
+            }
         }
 
         #[unsafe(method(mouseDown:))]
