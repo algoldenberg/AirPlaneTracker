@@ -12,4 +12,5 @@ lipo -create -output "$APP/Contents/MacOS/FlorentinPlanes" \
   target/x86_64-apple-darwin/release/FlorentinPlanes target/aarch64-apple-darwin/release/FlorentinPlanes
 cp assets/Info.plist "$APP/Contents/"; cp assets/app.icns "$APP/Contents/Resources/"
 codesign --force --sign - "$APP"
-ditto -c -k --keepParent "$APP" dist/FlorentinPlanes-mac.zip
+rm -f dist/FlorentinPlanes-Mac.zip
+ditto -c -k --keepParent "$APP" dist/FlorentinPlanes-Mac.zip

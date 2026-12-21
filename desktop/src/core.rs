@@ -24,7 +24,6 @@ pub fn api_base() -> String {
 /// Номер версии: сравнивается как числа.
 pub type Version = (u32, u32, u32);
 
-#[cfg_attr(not(windows), allow(dead_code))]
 pub mod updates {
     use super::{Value, Version};
 
@@ -155,7 +154,6 @@ pub enum Card {
 
 pub const WAITING: Card = Card::Words("WAITING", "FOR PLANES");
 pub const UPDATE: Card = Card::Words("UPDATE", "AVAILABLE");
-#[cfg_attr(not(windows), allow(dead_code))]
 pub const UP_TO_DATE: Card = Card::Words("UP TO DATE", env!("CARGO_PKG_VERSION"));
 pub const NO_DATA: Card = Card::Words("NO DATA", "TRY LATER");
 
