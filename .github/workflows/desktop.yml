@@ -1,48 +1,66 @@
 name: Florentin Planes
 
-# На теге desktop-v1.2.3 (пуш или ручной запуск) собирает установщик и публикует релиз с текстом из RELEASE.md.
-# Ручной запуск на ветке - только сборка.
-# Деплой сайта этот файл не трогает.
+# Опубликованный релиз с тегом desktop-v1.2.3 получает файлы для Windows и Mac.
+# Пуш в ветку desktop-build - только сборка и проверка. Деплой сайта этот файл не трогает.
 on:
-  workflow_dispatch:
+  release:
+    types: [published]
   push:
-    tags: ["desktop-v*"]
+    branches: [desktop-build]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+defaults:
+  run:
+    working-directory: desktop
+    shell: bash
+
+env:
+  TAG: ${{ github.event.release.tag_name }}
+  GH_TOKEN: ${{ github.token }}
+
 jobs:
   windows:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'desktop-v')
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: desktop
-        shell: bash
     env:
       RUSTFLAGS: -C target-feature=+crt-static
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - name: Version
         run: |
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           echo "V=$v" >> "$GITHUB_ENV"
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "desktop-v$v" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version $v"; exit 1
-          fi
+          if [ -n "$TAG" ] && [ "$TAG" != "desktop-v$v" ]; then echo "Tag $TAG does not match version $v"; exit 1; fi
       - run: cargo test --release
       - run: cargo build --release
       - name: Installer
         run: |
-          choco install nsis -y --no-progress
+          command -v "/c/Program Files (x86)/NSIS/makensis.exe" || choco install nsis -y --no-progress
           mkdir -p dist
-          "/c/Program Files (x86)/NSIS/makensis.exe" -V2 -DVERSION="$V" \
-            -DEXE='target\release\FlorentinPlanes.exe' -DOUT="dist\FlorentinPlanes-Setup.exe" installer.nsi
+          "/c/Program Files (x86)/NSIS/makensis.exe" -V2 -DVERSION="$V" -DEXE='target\release\FlorentinPlanes.exe' -DOUT='dist\FlorentinPlanes-Setup.exe' installer.nsi
       # Подпись встанет сюда: сначала FlorentinPlanes.exe до сборки установщика, потом сам установщик
+      - name: Try it
+        shell: pwsh
+        run: ./ci/smoke.ps1
       - uses: actions/upload-artifact@v4
-        with:
-          name: FlorentinPlanes-windows
-          path: desktop/dist/*.exe
-      - name: Release
-        if: github.ref_type == 'tag'
-        run: gh release create "$GITHUB_REF_NAME" dist/*.exe --title "Florentin Planes $V" --notes-file RELEASE.md --latest --verify-tag
+        if: always()
+        with: { name: windows, path: "desktop/dist/*.exe\ndesktop/shots/*" }
+      - if: env.TAG != ''
+        run: gh release upload "$TAG" dist/FlorentinPlanes-Setup.exe --clobber -R "$GITHUB_REPOSITORY"
+
+  mac:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'desktop-v')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./bundle-mac.sh
+      - name: Try it
+        run: ./ci/smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: "desktop/dist/*.zip\ndesktop/shots/*" }
+      - if: env.TAG != ''
+        run: gh release upload "$TAG" dist/FlorentinPlanes-Mac.zip --clobber -R "$GITHUB_REPOSITORY"

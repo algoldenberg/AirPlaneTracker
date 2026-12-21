@@ -12,11 +12,7 @@ const SLIDE_MS: u64 = 280;
 const OPEN_MS: u64 = 360;
 pub const FRAME_MS: u32 = 24;
 pub const CORNER_MS: u32 = 200;
-/// Размер чувствительного угла на macOS.
-#[cfg_attr(windows, allow(dead_code))]
-pub const CORNER: f64 = 14.0;
 /// Размер уголка, за который тянут масштаб.
-#[cfg_attr(not(windows), allow(dead_code))]
 pub const GRIP: f32 = 15.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -183,7 +179,6 @@ impl View {
     }
 
     /// Короткая проба: чтобы сразу услышать выбранную громкость.
-    #[cfg_attr(not(windows), allow(dead_code))]
     pub fn try_sound(&mut self) {
         let vol = self.volume.unwrap_or(0.0);
         self.dirty |= self.visible();
@@ -208,13 +203,11 @@ impl View {
     }
 
     /// Полная высота раскрытого табло без полей.
-    #[cfg_attr(not(windows), allow(dead_code))]
     pub fn full_height(&self) -> f32 {
         match self.theme { Theme::Flap => Flap::height(1.0), Theme::Pixel => Pixel::height(1.0) }
     }
 
     /// Мышь на ручке размера? Координаты картинки, в точках.
-    #[cfg_attr(not(windows), allow(dead_code))]
     pub fn on_grip(&self, x: f32, y: f32) -> bool {
         self.visible() && self.grip.is_some_and(|(r, b)| {
             let (dx, dy) = (x - MARGIN - if r { W } else { 0.0 }, y - MARGIN - if b { self.height } else { 0.0 });
@@ -223,7 +216,6 @@ impl View {
     }
 
     /// Перерисовать (сменился масштаб или место).
-    #[cfg_attr(not(windows), allow(dead_code))]
     pub fn touch(&mut self) { self.dirty |= self.visible(); }
 
     /// Код авиакомпании, логотип которой пора загрузить; повторно не просит.

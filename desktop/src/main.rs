@@ -4,7 +4,7 @@
 mod canvas;
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod core;
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod dock;
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod flap;
@@ -14,7 +14,7 @@ mod logo;
 mod names;
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod pixel;
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod sound;
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod view;

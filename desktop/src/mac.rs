@@ -1,7 +1,7 @@
 //! macOS: чистый AppKit - панель без рамки, значок в строке меню, NSURLSession. Без webview.
 //! Всё живёт в главном потоке, поэтому состояние - в thread_local.
 
-use crate::{core::*, logo, view::*};
+use crate::{core::*, dock::*, logo, sound, view::*};
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, ProtocolObject};
@@ -12,12 +12,23 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::time::Instant;
 
-
 const BUNDLE_ID: &str = "online.roshpinaoverhead.desktop";
 const T_PAUSE: isize = 2;
 const T_AUTO: isize = 3;
 const T_FLAP: isize = 4;
 const T_PIXEL: isize = 5;
+const T_UPDATE: isize = 6;
+/// Дальше - громкость и размер в процентах.
+const T_VOLUME: isize = 500;
+const T_SIZE: isize = 1000;
+
+const VOLUME: isize = 35;
+const ZOOM: std::ops::RangeInclusive<f32> = 0.7..=3.0;
+const GLIDE_MS: u64 = 220;
+/// Толщина полосы у края, где ждём мышь.
+const EDGE: i32 = 8;
+const UPDATE_FIRST_S: f64 = 60.0;
+const UPDATE_EVERY_MS: u64 = 24 * 3_600_000;
 
 struct App {
     view: View,
@@ -32,8 +43,31 @@ struct App {
     tick: Option<Retained<NSTimer>>,
     retry_at: u64,
     busy: bool,
+    zoom: f32,
+    dock: Dock,
+    /// Любая точка на мониторе, где живёт табло (координаты сверху вниз).
+    anchor: (i32, i32),
+    press: Press,
+    /// Где табло сейчас, если его тащат.
+    free: Option<(i32, i32)>,
+    /// Откуда и с какого момента доезжает до края после броска.
+    glide: Option<(i32, i32, u64)>,
+    update: Option<Version>,
+    announce: bool,
+    next_update: u64,
+    sound: Option<Retained<NSSound>>,
     _status: Retained<NSStatusItem>,
     _activity: Retained<ProtocolObject<dyn NSObjectProtocol>>,
+}
+
+#[derive(Clone, Copy)]
+enum Press {
+    None,
+    /// Кнопку нажали; пока мышь не сдвинулась, это клик.
+    Down { mouse: (i32, i32), win: (i32, i32) },
+    Drag { mouse: (i32, i32), win: (i32, i32) },
+    /// Тянут за уголок: неподвижный угол, исходное расстояние до него и масштаб.
+    Size { pin: (i32, i32), dist: f32, zoom: f32 },
 }
 
 thread_local! { static APP: RefCell<Option<App>> = const { RefCell::new(None) }; }
@@ -45,6 +79,11 @@ fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 
 impl App {
     fn now(&self) -> u64 { self.start.elapsed().as_millis() as u64 }
+    /// Размер табло вместе с полями, в точках экрана.
+    fn size(&self) -> (i32, i32) {
+        let h = if self.view.canvas.w > 0 { self.view.height } else { 130.0 };
+        (((W + MARGIN * 2.0) * self.zoom).ceil() as i32, ((h + MARGIN * 2.0) * self.zoom).ceil() as i32)
+    }
 }
 
 fn rect(x: f32, y: f32, w: f32, h: f32) -> NSRect {
@@ -66,27 +105,49 @@ define_class!(
 
         #[unsafe(method(drawRect:))]
         fn draw_rect(&self, _r: NSRect) {
-            if let Some(Some(rep)) = with(|a| bitmap(&a.view.canvas)) { rep.drawInRect(self.bounds()); }
+            if let Some(Some(rep)) = with(|a| bitmap(&a.view.canvas)) {
+                // Координаты вида идут сверху вниз; без respectFlipped картинка ложится вверх ногами
+                unsafe {
+                    rep.drawInRect_fromRect_operation_fraction_respectFlipped_hints(
+                        self.bounds(), NSRect::ZERO, NSCompositingOperation::SourceOver, 1.0, true, None);
+                }
+            }
         }
 
+        #[unsafe(method(mouseDown:))]
+        fn mouse_down(&self, e: &NSEvent) { pressed(self.spot(e), self.mtm()); }
+
+        #[unsafe(method(mouseDragged:))]
+        fn mouse_dragged(&self, _e: &NSEvent) { moved(self.mtm()); }
+
         #[unsafe(method(mouseUp:))]
-        fn mouse_up(&self, e: &NSEvent) {
-            let p = self.convertPoint_fromView(e.locationInWindow(), None);
-            match with(|a| { let n = a.now(); a.view.click(p.x as f32, p.y as f32, n) }) {
-                Some(Click::Act(_)) => pump(),
-                Some(Click::Open(url)) => open(&url),
-                Some(Click::Last) => fetch(true),
-                _ => {}
-            }
+        fn mouse_up(&self, e: &NSEvent) { released(self.spot(e), self.mtm()); }
+
+        #[unsafe(method(scrollWheel:))]
+        fn scroll_wheel(&self, e: &NSEvent) {
+            // У трекпада дельты мелкие и частые, у колеса - по одной на щелчок
+            let d = e.scrollingDeltaY() as f32 * if e.hasPreciseScrollingDeltas() { 0.004 } else { 0.08 };
+            if let Some(z) = with(|a| a.zoom * (1.0 + d.clamp(-0.2, 0.2))) { set_zoom(z, self.mtm()); save(); }
         }
 
         #[unsafe(method(mouseEntered:))]
         fn mouse_entered(&self, _e: &NSEvent) { hover(true); }
 
         #[unsafe(method(mouseExited:))]
-        fn mouse_exited(&self, _e: &NSEvent) { hover(false); }
+        fn mouse_exited(&self, _e: &NSEvent) {
+            if with(|a| matches!(a.press, Press::None)).unwrap_or(false) { hover(false); }
+        }
     }
 );
+
+impl CardView {
+    /// Место события в точках табло.
+    fn spot(&self, e: &NSEvent) -> (f32, f32) {
+        let p = self.convertPoint_fromView(e.locationInWindow(), None);
+        let k = with(|a| a.zoom).unwrap_or(1.0);
+        (p.x as f32 / k, p.y as f32 / k)
+    }
+}
 
 define_class!(
     #[unsafe(super(NSObject))]
@@ -124,13 +185,44 @@ define_class!(
         #[unsafe(method(toggleAutostart:))]
         fn toggle_autostart(&self, _s: Option<&AnyObject>) { set_autostart(!autostart()); }
 
+        #[unsafe(method(setSize:))]
+        fn set_size(&self, i: &NSMenuItem) { resize_to((i.tag() - T_SIZE) as f32 / 100.0, self.mtm()); }
+        #[unsafe(method(setVolume:))]
+        fn set_volume(&self, i: &NSMenuItem) { set_volume(i.tag() - T_VOLUME); }
+        #[unsafe(method(reset:))]
+        fn reset(&self, _s: Option<&AnyObject>) {
+            with(|a| (a.dock, a.anchor) = (Dock::HOME, (1, 1)));
+            resize_to(1.0, self.mtm());
+        }
+        #[unsafe(method(checkUpdate:))]
+        fn check_update(&self, _s: Option<&AnyObject>) { update_or_check(); }
+        #[unsafe(method(updateTimer:))]
+        fn update_timer(&self, _t: Option<&AnyObject>) {
+            if with(|a| a.now() >= a.next_update).unwrap_or(false) { fetch_update(false); }
+        }
+
         #[unsafe(method(menuNeedsUpdate:))]
         fn menu_needs_update(&self, menu: &NSMenu) {
-            let (paused, theme) = with(|a| (a.view.deck.paused, a.view.theme)).unwrap_or((false, Theme::Flap));
-            for (tag, on) in [(T_PAUSE, paused), (T_AUTO, autostart()), (T_FLAP, theme == Theme::Flap), (T_PIXEL, theme == Theme::Pixel)] {
-                if let Some(i) = menu.itemWithTag(tag) {
-                    i.setState(if on { NSControlStateValueOn } else { NSControlStateValueOff });
-                }
+            let Some((paused, theme, zoom, volume, update)) = with(|a| (a.view.deck.paused, a.view.theme, a.zoom, a.view.volume, a.update)) else { return };
+            let (zoom, volume) = ((zoom * 100.0).round() as isize, (volume.unwrap_or(0.0) * 100.0).round() as isize);
+            for i in menu.itemArray().iter() {
+                let on = match i.tag() {
+                    T_PAUSE => paused,
+                    T_AUTO => autostart(),
+                    T_FLAP => theme == Theme::Flap,
+                    T_PIXEL => theme == Theme::Pixel,
+                    T_UPDATE => {
+                        i.setTitle(&NSString::from_str(&match update {
+                            Some(v) => format!("Get version {}.{}.{}...", v.0, v.1, v.2),
+                            None => format!("Check for updates ({})", env!("CARGO_PKG_VERSION")),
+                        }));
+                        false
+                    }
+                    t if t >= T_SIZE => t - T_SIZE == zoom,
+                    t if t >= T_VOLUME => t - T_VOLUME == volume,
+                    _ => continue,
+                };
+                i.setState(if on { NSControlStateValueOn } else { NSControlStateValueOff });
             }
         }
     }
@@ -158,11 +250,18 @@ pub fn run() {
     card.addTrackingArea(&area);
 
     let base = api_base();
+    let mut view = View::new(if support("pixel").exists() { Theme::Pixel } else { Theme::Flap });
+    view.volume = Some(setting("Volume", VOLUME).clamp(0, 100) as f32 / 100.0);
     let status = status_item(mtm, &delegate);
     let state = App {
-        view: View::new(if support("pixel").exists() { Theme::Pixel } else { Theme::Flap }), start: Instant::now(), pos: 0.0,
+        view, start: Instant::now(), pos: 0.0,
         panel: panel(mtm, &card), card, delegate, session: session(), base,
-        frames: None, tick: None, retry_at: 0, busy: false, _status: status,
+        frames: None, tick: None, retry_at: 0, busy: false,
+        zoom: (setting("Zoom", 100) as f32 / 100.0).clamp(*ZOOM.start(), *ZOOM.end()),
+        dock: Dock::from_code(setting("Edge", 0) as u32, setting("Along", 0) as i32),
+        anchor: (setting("ScreenX", 1) as i32, setting("ScreenY", 1) as i32),
+        press: Press::None, free: None, glide: None, update: None, announce: false, next_update: 0, sound: None,
+        _status: status,
         // Иначе App Nap растянет опрос на минуты: видимых окон у нас обычно нет. Сну Mac это не мешает.
         _activity: NSProcessInfo::processInfo().beginActivityWithOptions_reason(
             NSActivityOptions::UserInitiatedAllowingIdleSystemSleep, &NSString::from_str("flight polling")),
@@ -170,6 +269,7 @@ pub fn run() {
     let poll = timer(&state.delegate, sel!(poll:), POLL_MS as f64 / 1000.0);
     poll.setTolerance(1.0);
     timer(&state.delegate, sel!(corner:), CORNER_MS as f64 / 1000.0).setTolerance(0.06);
+    timer(&state.delegate, sel!(updateTimer:), UPDATE_FIRST_S).setTolerance(10.0);
     APP.with(|a| *a.borrow_mut() = Some(state));
 
     // Пока .app не перенесли из загрузок, автозапуск не включить - подсказка появится и на следующем старте
@@ -224,10 +324,30 @@ fn status_item(mtm: MainThreadMarker, d: &Delegate) -> Retained<NSStatusItem> {
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     add("Style: split-flap", sel!(styleFlap:), T_FLAP);
     add("Style: pixel retro", sel!(stylePixel:), T_PIXEL);
+    let sub = |title: &str, action, items: &[(&str, isize)]| {
+        let m = NSMenu::new(mtm);
+        for (name, tag) in items {
+            let i = unsafe {
+                NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &NSString::from_str(name), Some(action), &NSString::new())
+            };
+            i.setTag(*tag);
+            unsafe { i.setTarget(Some(d)) };
+            m.addItem(&i);
+        }
+        m.setDelegate(Some(ProtocolObject::from_ref(d)));
+        let i = NSMenuItem::new(mtm);
+        i.setTitle(&NSString::from_str(title));
+        i.setSubmenu(Some(&m));
+        menu.addItem(&i);
+    };
+    sub("Size", sel!(setSize:), &[("75%", T_SIZE + 75), ("100%", T_SIZE + 100), ("125%", T_SIZE + 125), ("150%", T_SIZE + 150), ("200%", T_SIZE + 200)]);
+    sub("Sound", sel!(setVolume:), &[("Off", T_VOLUME), ("Quiet", T_VOLUME + 15), ("Medium", T_VOLUME + 35), ("Loud", T_VOLUME + 100)]);
+    add("Reset size and position", sel!(reset:), 0);
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     add("Pause notifications", sel!(togglePause:), T_PAUSE);
     add("Start at login", sel!(toggleAutostart:), T_AUTO);
     menu.addItem(&NSMenuItem::separatorItem(mtm));
+    add("Check for updates", sel!(checkUpdate:), T_UPDATE);
     add("Quit", sel!(terminate:), 0);
     menu.setDelegate(Some(ProtocolObject::from_ref(d)));
     item.setMenu(Some(&menu));
@@ -263,13 +383,211 @@ fn set_theme(t: Theme) {
     pump();
 }
 
-/// Мышь в левом верхнем углу главного экрана. Опрос пять раз в секунду дешевле, чем ловить каждое движение.
+/// Мышь у края, за которым спряталось табло. Опрос пять раз в секунду дешевле, чем ловить каждое движение.
 fn corner(mtm: MainThreadMarker) {
-    let Some(screen) = NSScreen::screens(mtm).firstObject() else { return };
-    let (f, p) = (screen.frame(), NSEvent::mouseLocation());
-    let (dx, dy) = (p.x - f.origin.x, f.origin.y + f.size.height - p.y);
-    let inside = (0.0..CORNER).contains(&dx) && (-1.0..CORNER).contains(&dy);
-    if let Some(x) = with(|a| { let n = a.now(); a.view.deck.corner(inside, n) }) { act(x); }
+    let Some(anchor) = with(|a| a.anchor) else { return };
+    let Some((_, v, full)) = screen_at(mtm, anchor) else { return };
+    let (x, y) = mouse(mtm);
+    let x = with(|a| {
+        let (w, h) = a.size();
+        let mut z = a.dock.zone(v, w, h, EDGE);
+        // Мышь удобно бросать в самый край стекла, а рабочая область кончается у строки меню и Dock
+        if z.l == v.l { z.l = full.l; }
+        if z.t == v.t { z.t = full.t; }
+        if z.r == v.r { z.r = full.r + 1; }
+        if z.b == v.b && a.dock.edge != Edge::Bottom { z.b = full.b + 1; }
+        let n = a.now();
+        a.view.deck.corner(z.has(x, y), n)
+    });
+    if let Some(x) = x { act(x); }
+}
+
+// Координаты в macOS идут снизу вверх от основного экрана; геометрия табло считает сверху вниз.
+
+fn top(mtm: MainThreadMarker) -> f64 {
+    NSScreen::screens(mtm).firstObject().map_or(0.0, |s| s.frame().origin.y + s.frame().size.height)
+}
+
+fn mouse(mtm: MainThreadMarker) -> (i32, i32) {
+    let p = NSEvent::mouseLocation();
+    (p.x.floor() as i32, (top(mtm) - p.y).floor() as i32)
+}
+
+/// Экран с точкой (или основной, если его отключили): сам экран, рабочая область и весь экран.
+fn screen_at(mtm: MainThreadMarker, (x, y): (i32, i32)) -> Option<(Retained<NSScreen>, Area, Area)> {
+    let t = top(mtm);
+    let area = |r: NSRect| Area {
+        l: r.origin.x as i32, t: (t - r.origin.y - r.size.height) as i32,
+        r: (r.origin.x + r.size.width) as i32, b: (t - r.origin.y) as i32,
+    };
+    let all = NSScreen::screens(mtm);
+    let s = all.iter().find(|s| area(s.frame()).has(x, y)).or_else(|| all.firstObject())?;
+    let (v, f) = (area(s.visibleFrame()), area(s.frame()));
+    Some((s, v, f))
+}
+
+// ---------------------------------------------------------------- место, размер, звук
+
+fn distance(a: (i32, i32), b: (i32, i32)) -> f32 { ((a.0 - b.0) as f32).hypot((a.1 - b.1) as f32).max(1.0) }
+
+fn pressed((x, y): (f32, f32), mtm: MainThreadMarker) {
+    let m = mouse(mtm);
+    with(|a| {
+        // Пока выезжает, табло видно не целиком
+        if !a.view.visible() || a.pos < 1.0 || a.glide.is_some() { return; }
+        let Some((_, v, _)) = screen_at(mtm, a.anchor) else { return };
+        let (w, h) = a.size();
+        let win = a.dock.place(v, w, h);
+        a.press = if a.view.on_grip(x, y) {
+            let (right, bottom) = a.dock.grip();
+            let pin = (if right { win.0 } else { win.0 + w }, if bottom { win.1 } else { win.1 + h });
+            Press::Size { pin, dist: distance(m, pin), zoom: a.zoom }
+        } else {
+            Press::Down { mouse: m, win }
+        };
+    });
+}
+
+fn moved(mtm: MainThreadMarker) {
+    let m = mouse(mtm);
+    let zoom = with(|a| {
+        if let Press::Down { mouse, win } = a.press {
+            if distance(m, mouse) >= 5.0 { a.press = Press::Drag { mouse, win }; }
+        }
+        match a.press {
+            Press::Drag { mouse, win } => {
+                a.free = Some((win.0 + m.0 - mouse.0, win.1 + m.1 - mouse.1));
+                a.anchor = m; // табло переезжает на тот монитор, где мышь
+                a.view.touch();
+                None
+            }
+            Press::Size { pin, dist, zoom } => Some((zoom * distance(m, pin) / dist, pin)),
+            _ => None,
+        }
+    }).flatten();
+    if let Some((z, pin)) = zoom {
+        set_zoom(z, mtm);
+        with(|a| {
+            // У нижнего края неподвижен правый угол: левый край едет следом
+            if let (Edge::Bottom, Some((_, v, _))) = (a.dock.edge, screen_at(mtm, a.anchor)) { a.dock.along = (pin.0 - a.size().0 - v.l).max(0); }
+        });
+    }
+    pump();
+}
+
+fn released((x, y): (f32, f32), mtm: MainThreadMarker) {
+    let was = with(|a| std::mem::replace(&mut a.press, Press::None)).unwrap_or(Press::None);
+    match was {
+        Press::Down { .. } => match with(|a| { let n = a.now(); a.view.click(x, y, n) }) {
+            Some(Click::Act(_)) => pump(),
+            Some(Click::Open(url)) => open(&url),
+            Some(Click::Last) => fetch(true),
+            Some(Click::Update) => update_or_check(),
+            Some(Click::Sound) => {
+                let on = with(|a| a.view.volume.unwrap_or(0.0) > 0.0).unwrap_or(false);
+                set_volume(if on { 0 } else { setting("LastVolume", VOLUME) });
+            }
+            _ => {}
+        },
+        Press::Drag { .. } => {
+            with(|a| {
+                let (Some((x, y)), Some((_, v, _))) = (a.free.take(), screen_at(mtm, a.anchor)) else { return };
+                let (w, h) = a.size();
+                a.dock = Dock::drop(v, x, y, w, h);
+                a.glide = Some((x, y, a.now()));
+                a.view.touch();
+            });
+            save();
+            // Табло могло уехать из-под мыши
+            hover(false);
+        }
+        Press::Size { .. } => save(),
+        Press::None => {}
+    }
+}
+
+/// Не меньше читаемого и не больше экрана, даже раскрытым.
+fn set_zoom(z: f32, mtm: MainThreadMarker) {
+    with(|a| {
+        let Some((_, v, _)) = screen_at(mtm, a.anchor) else { return };
+        let m = MARGIN * 2.0;
+        let fit = ((v.r - v.l) as f32 / (W + m)).min((v.b - v.t) as f32 / (a.view.full_height() + m));
+        a.zoom = z.min(fit).clamp(*ZOOM.start(), *ZOOM.end());
+        a.view.touch();
+    });
+    pump();
+}
+
+/// Размер из меню: применить, запомнить и сразу показать, что получилось.
+fn resize_to(z: f32, mtm: MainThreadMarker) {
+    set_zoom(z, mtm);
+    save();
+    if let Some(x) = with(|a| if a.view.visible() { Act::Redraw } else { let n = a.now(); a.view.deck.current(n) }) { act(x); }
+}
+
+fn save() {
+    let Some((z, d, p)) = with(|a| (a.zoom, a.dock, a.anchor)) else { return };
+    set_setting("Zoom", (z * 100.0).round() as isize);
+    set_setting("Edge", d.code() as isize);
+    set_setting("Along", d.along as isize);
+    set_setting("ScreenX", p.0 as isize);
+    set_setting("ScreenY", p.1 as isize);
+}
+
+fn setting(name: &str, default: isize) -> isize {
+    let (d, k) = (NSUserDefaults::standardUserDefaults(), NSString::from_str(name));
+    if d.objectForKey(&k).is_none() { default } else { d.integerForKey(&k) }
+}
+fn set_setting(name: &str, v: isize) { NSUserDefaults::standardUserDefaults().setInteger_forKey(v, &NSString::from_str(name)); }
+
+/// Проиграть звук, оборвав прежний; None - тишина.
+fn play(snd: Option<(Vec<i16>, u32)>) {
+    if let Some(old) = with(|a| a.sound.take()).flatten() { old.stop(); }
+    let Some((pcm, rate)) = snd else { return };
+    let data = NSData::with_bytes(&sound::wav(&pcm, rate));
+    if let Some(s) = NSSound::initWithData(NSSound::alloc(), &data) {
+        s.play();
+        with(|a| a.sound = Some(s));
+    }
+}
+
+fn set_volume(percent: isize) {
+    if percent > 0 { set_setting("LastVolume", percent); }
+    set_setting("Volume", percent);
+    let snd = with(|a| {
+        a.view.volume = Some(percent as f32 / 100.0);
+        a.view.try_sound();
+        a.view.sound.take()
+    }).flatten();
+    play(snd);
+    pump();
+}
+
+// ---------------------------------------------------------------- обновления
+
+fn pack(v: Version) -> isize { (v.0 << 20 | (v.1 & 0x3FF) << 10 | v.2 & 0x3FF) as isize }
+
+/// Скачивание - в браузере, руками человека: сама программа ничего не ставит.
+fn update_or_check() {
+    match with(|a| a.update).flatten() {
+        Some(v) => open(&updates::page(v)),
+        None => fetch_update(true),
+    }
+}
+
+fn fetch_update(asked: bool) {
+    let Some(ses) = with(|a| { a.next_update = a.now() + UPDATE_EVERY_MS; a.session.clone() }) else { return };
+    get(&ses, &updates::url(), move |body| {
+        let found = body.and_then(|b| updates::newer(&b, updates::current()));
+        if let Some(v) = found { with(|a| a.update = v); }
+        match (found, asked) {
+            (Some(Some(_)), true) => show(UPDATE),
+            (Some(None), true) => show(UP_TO_DATE),
+            (None, true) => show(NO_DATA),
+            (Some(Some(v)), false) => { let new = setting("ToldUpdate", 0) != pack(v); with(|a| a.announce = new); }
+            _ => {}
+        }
+    });
 }
 
 /// Завести кадры, если есть что рисовать, и попросить недостающий логотип.
@@ -286,26 +604,44 @@ fn pump() {
 }
 
 fn frame() {
-    let Some((panel, card)) = with(|a| (a.panel.clone(), a.card.clone())) else { return };
-    let Some(screen) = NSScreen::screens(panel.mtm()).firstObject() else { return };
-    let scale = screen.backingScaleFactor();
+    let Some((panel, card, anchor)) = with(|a| (a.panel.clone(), a.card.clone(), a.anchor)) else { return };
+    let mtm = panel.mtm();
+    let Some((screen, v, _)) = screen_at(mtm, anchor) else { return };
+    let backing = screen.backingScaleFactor();
     let r = with(|a| {
         let now = a.now();
-        let s = a.view.step(now, scale as f32);
-        if !a.view.animating(now) || matches!(s, Step::Hidden) {
+        a.view.grip = Some(a.dock.grip());
+        if a.glide.is_some_and(|g| now >= g.2 + GLIDE_MS) { a.glide = None; }
+        let s = a.view.step(now, backing as f32 * a.zoom);
+        let hidden = matches!(s, Step::Hidden);
+        if hidden || (!a.view.animating(now) && a.glide.is_none()) {
             if let Some(t) = a.frames.take() { t.invalidate(); }
         }
-        match s {
-            Step::Hidden => { if let Some(t) = a.tick.take() { t.invalidate(); } None }
-            Step::Draw { pos } => { a.pos = pos; Some((pos as f64, a.view.canvas.w as f64 / scale, a.view.canvas.h as f64 / scale)) }
-        }
+        let Step::Draw { pos } = s else {
+            if let Some(t) = a.tick.take() { t.invalidate(); }
+            a.glide = None;
+            return None;
+        };
+        a.pos = pos;
+        let (w, h) = a.size();
+        let c = if let Some((x, y)) = a.free {
+            Slice { x, y, sx: 0, sy: 0, w, h }
+        } else if let Some((x0, y0, at)) = a.glide {
+            let (x, y) = a.dock.place(v, w, h);
+            let q = 1.0 - (now.saturating_sub(at) as f32 / GLIDE_MS as f32).min(1.0);
+            let go = |a: i32, b: i32| b + ((a - b) as f32 * q * q * q) as i32;
+            Slice { x: go(x0, x), y: go(y0, y), sx: 0, sy: 0, w, h }
+        } else {
+            a.dock.slide(v, w, h, pos)
+        };
+        Some((c, a.view.canvas.w as f64 / backing, a.view.canvas.h as f64 / backing, a.view.sound.take()))
     });
-    let Some(Some((pos, w, h))) = r else { panel.orderOut(None); return };
-    // Окно стоит у левого края, выезжает картинка внутри него: на соседний монитор не залезет
-    let v = screen.visibleFrame();
-    let want = NSRect::new(NSPoint::new(v.origin.x, v.origin.y + v.size.height - h), NSSize::new(w, h));
+    let Some(Some((c, w, h, snd))) = r else { panel.orderOut(None); return };
+    if snd.is_some() { play(snd); }
+    // Окно - ровно видимый кусок, картинка сдвинута внутри него: на соседний монитор ничего не вылезает
+    let want = NSRect::new(NSPoint::new(c.x as f64, top(mtm) - (c.y + c.h) as f64), NSSize::new(c.w as f64, c.h as f64));
     if panel.frame() != want { panel.setFrame_display(want, false); }
-    card.setFrame(NSRect::new(NSPoint::new(-w * (1.0 - pos), 0.0), NSSize::new(w, h)));
+    card.setFrame(NSRect::new(NSPoint::new(-c.sx as f64, c.h as f64 - h + c.sy as f64), NSSize::new(w, h)));
     card.setNeedsDisplay(true);
     if !panel.isVisible() { panel.orderFrontRegardless(); }
 }
@@ -380,6 +716,13 @@ fn fetch(last: bool) {
             }
         });
         if let Some(x) = x { act(x); }
+        // О новой версии говорим один раз и только когда табло свободно
+        let tell = with(|a| {
+            let free = a.announce && !a.view.deck.paused && a.view.deck.card.is_none();
+            if free { a.announce = false; }
+            a.update.filter(|_| free)
+        }).flatten();
+        if let Some(v) = tell { set_setting("ToldUpdate", pack(v)); show(UPDATE); }
     });
 }
 

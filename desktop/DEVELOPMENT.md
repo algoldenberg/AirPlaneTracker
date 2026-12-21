@@ -6,7 +6,7 @@
 
 - Данные: `GET /api/flights` раз в 5 секунд, Last plane - `GET /api/flights/history`.
 - Клик по значку: что сейчас над домом. Меню у значка: последний самолёт, табло на сайте, стиль, пауза, автозапуск, выход.
-- Windows: табло можно утащить к любому краю любого монитора, там оно прячется и туда же выезжает под мышь. Размер - колесо мыши, уголок табло или меню Size.
+- Табло можно утащить к любому краю любого монитора, там оно прячется и туда же выезжает под мышь. Размер - колесо мыши, уголок табло или меню Size.
 - Два стиля: перекидное табло и пиксель-ретро, у каждого свои звуки (синтезируются в `sound.rs`). Громкость - меню Sound или кнопка на табло.
 - Логотипы авиакомпаний качаются по коду ICAO из [Jxck-S/airline-logos](https://github.com/Jxck-S/airline-logos) и кэшируются на диске. Права на них у авиакомпаний.
 
@@ -33,8 +33,6 @@ cargo build --release      # Windows: target/release/FlorentinPlanes.exe
 ./bundle-mac.sh            # macOS: dist/Florentin Planes.app
 ```
 
-Либо GitHub → Actions → Florentin Planes → Run workflow.
-
 Кадры анимации без запуска окна: `FRAMES=папка cargo test --release frames` (в папке нужен `live.json` с ответом `/api/flights`).
 
 Другой сервер: переменная окружения `FLORENTIN_API=http://localhost:8080/api`.
@@ -43,5 +41,6 @@ cargo build --release      # Windows: target/release/FlorentinPlanes.exe
 
 `makensis -DVERSION=1.0.0 -DEXE=... -DOUT=... installer.nsi` - ставит в профиль пользователя, без прав администратора. Тихое обновление: ключ `/S`.
 
-Релиз собирает GitHub Actions по тегу `desktop-v<версия>` (пуш тега или ручной запуск на нём); версия в теге должна совпадать с `Cargo.toml`.
+Релиз: поднять версию в `Cargo.toml`, `assets/app.rc`, `assets/Info.plist`, влить в `master`, затем на GitHub опубликовать релиз с тегом `desktop-v<версия>`. GitHub Actions соберёт установщик и `.app`, проверит их на настоящих Windows и macOS (`ci/`) и сам приложит файлы к релизу, это занимает 10-15 минут. Пуш в ветку `desktop-build` делает то же самое без публикации.
+
 Программа раз в сутки смотрит список релизов и сообщает о новой версии; скачивает её человек сам.
