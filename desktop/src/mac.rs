@@ -15,6 +15,7 @@ use std::time::Instant;
 const BUNDLE_ID: &str = "online.roshpinaoverhead.desktop";
 /// Ключ, с которым нас запускает автозапуск.
 const LOGIN: &str = "--login";
+const MOVE_ME: Card = Card::Words("MOVE ME TO", "APPLICATIONS");
 const T_PAUSE: isize = 2;
 const T_AUTO: isize = 3;
 const T_FLAP: isize = 4;
@@ -185,7 +186,10 @@ define_class!(
         #[unsafe(method(togglePause:))]
         fn toggle_pause(&self, _s: Option<&AnyObject>) { with(|a| { let on = !a.view.deck.paused; a.view.deck.pause(on) }); }
         #[unsafe(method(toggleAutostart:))]
-        fn toggle_autostart(&self, _s: Option<&AnyObject>) { set_autostart(!autostart()); }
+        fn toggle_autostart(&self, _s: Option<&AnyObject>) {
+            // Не вышло - говорим почему, иначе галочка просто «не нажимается»
+            if !set_autostart(!autostart()) { show(if installed().is_none() { MOVE_ME } else { Card::Words("LOGIN ITEM", "NOT ALLOWED") }); }
+        }
 
         #[unsafe(method(setSize:))]
         fn set_size(&self, i: &NSMenuItem) { resize_to((i.tag() - T_SIZE) as f32 / 100.0, self.mtm()); }
@@ -319,7 +323,7 @@ pub fn run() {
     APP.with(|a| *a.borrow_mut() = Some(state));
 
     // Пока .app не перенесли из загрузок, автозапуск не включить - подсказка появится и на следующем старте
-    let temp = translocated();
+    let temp = installed().is_none();
     if !support("ran").exists() {
         if !temp { touch("ran"); }
         set_autostart(true);
@@ -327,7 +331,7 @@ pub fn run() {
         set_autostart(true); // .app могли перенести - обновляем путь
     }
     // Запустили руками - покажемся, иначе кажется, что программа не открылась
-    if !login { show(if temp { Card::Words("MOVE ME TO", "APPLICATIONS") } else { WAITING }); }
+    if !login { show(if temp { MOVE_ME } else { WAITING }); }
     fetch(false);
     app.run();
 }
@@ -796,18 +800,25 @@ fn translocated() -> bool {
 fn agent() -> PathBuf { home("Library/LaunchAgents").join(format!("{BUNDLE_ID}.plist")) }
 fn autostart() -> bool { agent().exists() }
 
-fn set_autostart(on: bool) {
-    if !on { let _ = std::fs::remove_file(agent()); return; }
-    let Ok(exe) = std::env::current_exe() else { return };
+/// Постоянный путь к программе. Если macOS запустила временную копию, берём ту, что лежит в «Программах».
+fn installed() -> Option<PathBuf> {
+    if !translocated() { return std::env::current_exe().ok(); }
+    [PathBuf::from("/Applications"), home("Applications")].into_iter()
+        .map(|d| d.join("Florentin Planes.app/Contents/MacOS/FlorentinPlanes")).find(|p| p.exists())
+}
+
+/// Получилось ли.
+fn set_autostart(on: bool) -> bool {
+    if !on { let _ = std::fs::remove_file(agent()); return !autostart(); }
+    let Some(exe) = installed() else { return false };
     let exe = exe.display().to_string().replace('&', "&amp;").replace('<', "&lt;");
-    if translocated() { return; }
     let _ = std::fs::create_dir_all(home("Library/LaunchAgents"));
-    let _ = std::fs::write(agent(), format!(r#"<?xml version="1.0" encoding="UTF-8"?>
+    std::fs::write(agent(), format!(r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>{BUNDLE_ID}</string>
   <key>ProgramArguments</key><array><string>{exe}</string><string>{LOGIN}</string></array>
   <key>RunAtLoad</key><true/>
 </dict></plist>
-"#));
+"#)).is_ok()
 }

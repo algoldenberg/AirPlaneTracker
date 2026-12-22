@@ -38,7 +38,17 @@ open "$APP"; check self-replaced 1 must; [ "$A" != "$(pgrep -x FlorentinPlanes)"
 # автозапуск молчит
 stop; put dist/FlorentinPlanes-Mac.zip; cat ~/Library/LaunchAgents/$ID.plist | grep -A1 Program
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/$ID.plist; check login-silent 0 must; launchctl bootout gui/$(id -u)/$ID; stop
+# галочка Start at login: выключить, включить, потом когда папку нельзя менять
+menu() { osascript -e 'tell application "System Events" to tell process "FlorentinPlanes"' -e 'set b to menu bar item 1 of menu bar (count of menu bars)' -e 'click b' -e 'delay 0.5' -e 'click menu item "Start at login" of menu 1 of b' -e 'end tell' 2>&1; sleep 1; }
+A=~/Library/LaunchAgents/$ID.plist; ok() { [ -f $A ] && echo "$1: on" || echo "$1: off"; }
+open "$APP"; sleep 3; ok start; menu; ok "click 1 (want off)"; menu; ok "click 2 (want on)"; menu; ok "click 3 (want off)"
+sudo chown root ~/Library/LaunchAgents; sudo chmod 755 ~/Library/LaunchAgents; sleep 12; menu; ok "locked folder (want off)"; screencapture -x shots/up-locked.png
+sudo chown $(id -un) ~/Library/LaunchAgents; stop
 # файл из браузера: что скажет Gatekeeper
 xattr -r -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$APP"
 sw_vers; spctl -a -vv "$APP"; codesign -dv "$APP"; open "$APP" & sleep 8; screencapture -x shots/up-gatekeeper.png; pgrep -x FlorentinPlanes || echo "not running until allowed"
+# временная копия (App Translocation): в «Программах» программы нет, потом есть
+stop; rm -f $A; mkdir -p /tmp/dl; ditto -x -k dist/FlorentinPlanes-Mac.zip /tmp/dl
+xattr -r -w com.apple.quarantine "00c1;$(printf %x $(date +%s));Safari;" "/tmp/dl/Florentin Planes.app"; mv "$APP" /tmp/keep.app
+for t in absent present; do [ $t = present ] && mv /tmp/keep.app "$APP"; open "/tmp/dl/Florentin Planes.app"; sleep 4; ps -axo command | grep [F]lorentinPlanes; ok "translocated, app in Applications $t"; screencapture -x shots/up-transloc-$t.png; grep -o '/[^<]*FlorentinPlanes' $A; stop; done
 exit $fail
