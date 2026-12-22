@@ -53,7 +53,10 @@ jobs:
 
   mac:
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'desktop-v')
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-latest, macos-15, macos-14, macos-15-intel] }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - run: ./bundle-mac.sh
@@ -64,7 +67,7 @@ jobs:
         run: ./ci/upgrade-mac.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: mac, path: "desktop/dist/*.zip\ndesktop/shots/*" }
+        with: { name: "mac-${{ matrix.os }}", path: "desktop/dist/*.zip\ndesktop/shots/*" }
       - if: env.TAG != ''
         run: gh release upload "$TAG" dist/FlorentinPlanes-Mac.zip --clobber -R "$GITHUB_REPOSITORY"
 
