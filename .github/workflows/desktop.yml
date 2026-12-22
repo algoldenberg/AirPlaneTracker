@@ -53,9 +53,10 @@ jobs:
 
   mac:
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'desktop-v')
+    # Свободного Mac у GitHub часто нет, поэтому просим два разных: хватит любого
     strategy:
       fail-fast: false
-      matrix: { os: [macos-latest, macos-15, macos-14, macos-15-intel] }
+      matrix: { os: [macos-latest, macos-15] }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -69,7 +70,10 @@ jobs:
         if: always()
         with: { name: "mac-${{ matrix.os }}", path: "desktop/dist/*.zip\ndesktop/shots/*" }
       - if: env.TAG != ''
-        run: gh release upload "$TAG" dist/FlorentinPlanes-Mac.zip --clobber -R "$GITHUB_REPOSITORY"
+        # Файл кладёт тот, кто успел первым, второй его не трогает
+        run: |
+          has() { gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx FlorentinPlanes-Mac.zip; }
+          has || gh release upload "$TAG" dist/FlorentinPlanes-Mac.zip -R "$GITHUB_REPOSITORY" || has
 
   linux:
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'desktop-v')

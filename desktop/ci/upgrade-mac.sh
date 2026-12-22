@@ -47,8 +47,16 @@ sudo chown $(id -un) ~/Library/LaunchAgents; stop
 # файл из браузера: что скажет Gatekeeper
 xattr -r -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$APP"
 sw_vers; spctl -a -vv "$APP"; codesign -dv "$APP"; open "$APP" & sleep 8; screencapture -x shots/up-gatekeeper.png; pgrep -x FlorentinPlanes || echo "not running until allowed"
-# временная копия (App Translocation): в «Программах» программы нет, потом есть
-stop; rm -f $A; mkdir -p /tmp/dl; ditto -x -k dist/FlorentinPlanes-Mac.zip /tmp/dl
-xattr -r -w com.apple.quarantine "00c1;$(printf %x $(date +%s));Safari;" "/tmp/dl/Florentin Planes.app"; mv "$APP" /tmp/keep.app
-for t in absent present; do [ $t = present ] && mv /tmp/keep.app "$APP"; open "/tmp/dl/Florentin Planes.app"; sleep 4; ps -axo command | grep [F]lorentinPlanes; ok "translocated, app in Applications $t"; screencapture -x shots/up-transloc-$t.png; grep -o '/[^<]*FlorentinPlanes' $A; stop; done
+# временная копия (App Translocation): галочка в выпущенной и в новой, без программы в «Программах» и с ней
+stop; mv "$APP" /tmp/keep.app
+for v in 1.1.0 new; do
+  z=/tmp/$v.zip; [ $v = new ] && z=dist/FlorentinPlanes-Mac.zip
+  for t in absent present; do
+    rm -f $A; rm -rf /tmp/dl "$APP"; mkdir /tmp/dl; ditto -x -k $z /tmp/dl; [ $t = present ] && ditto /tmp/keep.app "$APP"
+    xattr -r -w com.apple.quarantine "00c1;$(printf %x $(date +%s));Safari;" "/tmp/dl/Florentin Planes.app"
+    open "/tmp/dl/Florentin Planes.app"; sleep 13; ps -axo command | grep [F]lorentinPlanes | grep -c AppTranslocation
+    menu >/dev/null; ok "$v translocated, Applications $t, after click"; screencapture -x shots/up-transloc-$v-$t.png; grep -o '<string>/[^<]*' $A 2>/dev/null
+    [ $v$t = newpresent ] && { [ -f $A ] || fail=1; }; stop
+  done
+done
 exit $fail
