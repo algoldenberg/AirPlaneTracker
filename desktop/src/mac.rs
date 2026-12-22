@@ -13,6 +13,8 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 const BUNDLE_ID: &str = "online.roshpinaoverhead.desktop";
+/// Ключ, с которым нас запускает автозапуск.
+const LOGIN: &str = "--login";
 const T_PAUSE: isize = 2;
 const T_AUTO: isize = 3;
 const T_FLAP: isize = 4;
@@ -228,17 +230,61 @@ define_class!(
     }
 
     unsafe impl NSMenuDelegate for Delegate {}
+
+    unsafe impl NSApplicationDelegate for Delegate {
+        /// Программу открыли ещё раз, пока она работает.
+        #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
+        fn reopened(&self, _app: &NSApplication, _visible: bool) -> bool {
+            if replaced() { restart(); } else { show(WAITING); }
+            false
+        }
+    }
 );
+
+extern "C" { fn kill(pid: i32, signal: i32) -> i32; }
+
+/// Работать должна одна копия. Открытая руками заменяет прежнюю: так новая версия вытесняет старую.
+fn take_over(login: bool) -> bool {
+    let me = std::process::id() as i32;
+    let old: Vec<i32> = NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str(BUNDLE_ID))
+        .iter().map(|a| -> i32 { unsafe { msg_send![&*a, processIdentifier] } }).filter(|&p| p > 0 && p != me).collect();
+    if login { return old.is_empty(); }
+    for signal in [15, 9] {
+        for &p in &old { unsafe { kill(p, signal); } }
+        for _ in 0..20 {
+            if old.iter().all(|&p| unsafe { kill(p, 0) } != 0) { return true; }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
+    true
+}
+
+fn bundle() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(PathBuf::from)
+}
+
+/// На диске уже лежит другая версия: .app заменили, а работаем ещё мы.
+fn replaced() -> bool {
+    let Some(plist) = bundle().and_then(|b| std::fs::read_to_string(b.join("Contents/Info.plist")).ok()) else { return false };
+    !plist.contains(concat!("<string>", env!("CARGO_PKG_VERSION"), "</string>"))
+}
+
+/// Новая копия сама закроет эту, см. `take_over`.
+fn restart() {
+    if let Some(b) = bundle() { let _ = std::process::Command::new("/usr/bin/open").arg("-n").arg(b).spawn(); }
+}
 
 pub fn run() {
     let mtm = MainThreadMarker::new().expect("главный поток");
-    let running = NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str(BUNDLE_ID));
-    if running.count() > 1 { return; }
+    let login = std::env::args().any(|a| a == LOGIN); // из автозапуска: молча и не мешая уже работающей
+    if !take_over(login) { return; }
 
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
 
     let delegate: Retained<Delegate> = unsafe { msg_send![super(Delegate::alloc(mtm).set_ivars(())), init] };
+    app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     let card: Retained<CardView> = unsafe { msg_send![super(CardView::alloc(mtm).set_ivars(())), initWithFrame: rect(0.0, 0.0, W, 100.0)] };
     let area = unsafe {
         NSTrackingArea::initWithRect_options_owner_userInfo(
@@ -277,10 +323,11 @@ pub fn run() {
     if !support("ran").exists() {
         if !temp { touch("ran"); }
         set_autostart(true);
-        show(if temp { Card::Words("MOVE ME TO", "APPLICATIONS") } else { WAITING });
     } else if autostart() {
         set_autostart(true); // .app могли перенести - обновляем путь
     }
+    // Запустили руками - покажемся, иначе кажется, что программа не открылась
+    if !login { show(if temp { Card::Words("MOVE ME TO", "APPLICATIONS") } else { WAITING }); }
     fetch(false);
     app.run();
 }
@@ -759,7 +806,7 @@ fn set_autostart(on: bool) {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>{BUNDLE_ID}</string>
-  <key>ProgramArguments</key><array><string>{exe}</string></array>
+  <key>ProgramArguments</key><array><string>{exe}</string><string>{LOGIN}</string></array>
   <key>RunAtLoad</key><true/>
 </dict></plist>
 "#));
