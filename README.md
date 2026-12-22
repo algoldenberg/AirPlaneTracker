@@ -58,7 +58,7 @@ From now on it starts by itself together with Windows.
 
 **4.** Open **Applications** and double-click **Florentin Planes**. The Mac will say that it can't check the app. Press **Done** (or **Cancel**), not "Move to Trash".
 
-**5.** Open the Apple menu **→ System Settings → Privacy & Security**, scroll down and press **Open Anyway** next to "Florentin Planes". Confirm with your password or fingerprint. You only do this once.
+**5.** Open the Apple menu **→ System Settings → Privacy & Security**, scroll down and press **Open Anyway** next to "Florentin Planes". Confirm with your password or fingerprint. Mac asks this again after each update.
 
 > **Why?** Apple asks this about every app without a paid Apple signature. This one doesn't have it. The whole code is open in this repository. Only do this for a file you downloaded from this page.
 
@@ -152,7 +152,7 @@ No, only the ones over Florentin.
 Some planes, private and military ones for example, hide where they are going.
 
 **How do I update?**
-The board will say `UPDATE AVAILABLE`. Click it, download the new file and run it the same way. Your settings stay.
+The board will say `UPDATE AVAILABLE`. Click it and download the new file. On Windows, just run it. On Mac, drag the new app to **Applications**, choose **Replace** and open it: the new version closes the old one by itself. If you are updating from 1.1.0 or older, first press the plane at the top of the screen and choose **Quit**. Your settings stay.
 
 **How do I remove it?**
 **Windows:** Settings → Apps → Installed apps → Florentin Planes → Uninstall.<br>**Mac:** turn off **Start at login** in the menu, choose **Quit**, then drag the app from Applications to the Trash.<br>**Linux:** `sudo apt remove florentin-planes`, or `./FlorentinPlanes/install.sh --remove` if you used the archive.
