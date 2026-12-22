@@ -1,6 +1,6 @@
 # Florentin Planes: для разработчика
 
-Фоновое приложение для Windows и macOS: когда над домом появляется новый самолёт, из левого верхнего угла выезжает табло.
+Фоновое приложение для Windows, macOS и Linux: когда над домом появляется новый самолёт, из левого верхнего угла выезжает табло.
 Клик раскрывает подробности, крестик закрывает, наведение мыши не даёт табло уехать.
 Если задержать мышь в левом верхнем углу экрана, выедет текущий рейс или WAITING FOR PLANES.
 
@@ -21,7 +21,7 @@ Rust без webview. Картинку целиком рисует общий к�
 | `flap.rs`, `pixel.rs` | два стиля |
 | `canvas.rs`, `logo.rs`, `names.rs` | рисование, логотипы, названия |
 | `dock.rs` | прилипание к краям, выезд, зона для мыши |
-| `win.rs`, `mac.rs` | окно, трей, сеть, автозапуск |
+| `win.rs`, `mac.rs`, `linux.rs` | окно, трей, сеть, автозапуск |
 
 Шрифт табло - Barlow Semi Condensed (SIL OFL, `assets/board-OFL.txt`).
 
@@ -30,6 +30,7 @@ Rust без webview. Картинку целиком рисует общий к�
 ```
 cargo test
 cargo build --release      # Windows: target/release/FlorentinPlanes.exe
+./bundle-linux.sh          # Linux: dist/FlorentinPlanes-Linux.deb и .tar.gz
 ./bundle-mac.sh            # macOS: dist/Florentin Planes.app
 ```
 
@@ -39,8 +40,8 @@ cargo build --release      # Windows: target/release/FlorentinPlanes.exe
 
 ## Установщик и релиз
 
-`makensis -DVERSION=1.0.0 -DEXE=... -DOUT=... installer.nsi` - ставит в профиль пользователя, без прав администратора. Тихое обновление: ключ `/S`.
+`makensis -DVERSION=1.1.0 -DEXE=... -DOUT=... installer.nsi` - ставит в профиль пользователя, без прав администратора. Тихое обновление: ключ `/S`.
 
-Релиз: поднять версию в `Cargo.toml`, `assets/app.rc`, `assets/Info.plist`, влить в `master`, затем на GitHub опубликовать релиз с тегом `desktop-v<версия>`. GitHub Actions соберёт установщик и `.app`, проверит их на настоящих Windows и macOS (`ci/`) и сам приложит файлы к релизу, это занимает 10-15 минут. Пуш в ветку `desktop-build` делает то же самое без публикации.
+Релиз: поднять версию в `Cargo.toml`, `assets/app.rc`, `assets/Info.plist`, влить в `master`, затем на GitHub опубликовать релиз с тегом `desktop-v<версия>`. GitHub Actions соберёт установщик, `.app` и пакеты для Linux, проверит их на настоящих Windows, macOS и Ubuntu (`ci/`) и сам приложит файлы к релизу, это занимает 10-15 минут. Пуш в ветку `desktop-build` делает то же самое без публикации.
 
 Программа раз в сутки смотрит список релизов и сообщает о новой версии; скачивает её человек сам.

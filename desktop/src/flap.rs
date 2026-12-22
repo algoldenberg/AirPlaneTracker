@@ -26,6 +26,12 @@ const PLANE: &[(f32, f32)] = &[
     (-4.6, 12.0), (-4.6, 10.2), (-1.6, 7.8), (-1.6, 2.3), (-11.5, 5.4), (-11.5, 3.0), (-1.6, -3.5), (-1.6, -9.5),
 ];
 
+/// Самолётик, летящий вправо вверх.
+pub fn plane(x: f32, y: f32, k: f32) -> Vec<(f32, f32)> {
+    let (s, c) = 45f32.to_radians().sin_cos();
+    PLANE.iter().map(|(a, b)| (x + (a * c - b * s) * k, y + (a * s + b * c) * k)).collect()
+}
+
 struct Cell { x: f32, y: f32, w: f32, h: f32, size: f32, from: String, to: String, at: u64, flips: u64 }
 
 impl Cell {
@@ -245,8 +251,7 @@ impl Flap {
             let (lw, lh) = (l.w as f32 * f, l.h as f32 * f);
             out.image(l, x + (w - lw) / 2.0, y + (h - lh) / 2.0, lw, lh);
         } else {
-            let (s, c) = 45f32.to_radians().sin_cos();
-            let pts: Vec<_> = PLANE.iter().map(|(a, b)| (x + w / 2.0 + (a * c - b * s) * 2.5 * k, y + h / 2.0 + (a * s + b * c) * 2.5 * k)).collect();
+            let pts = plane(x + w / 2.0, y + h / 2.0, 2.5 * k);
             out.poly(&pts, CREAM);
         }
     }

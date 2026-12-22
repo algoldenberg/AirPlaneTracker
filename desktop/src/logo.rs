@@ -18,7 +18,10 @@ pub fn valid(code: &str) -> bool {
 fn dir() -> Option<PathBuf> {
     #[cfg(windows)]
     let d = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Florentin Planes");
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    let d = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".cache")))?.join("florentin-planes");
+    #[cfg(target_os = "macos")]
     let d = PathBuf::from(std::env::var_os("HOME")?).join("Library/Caches/Florentin Planes");
     Some(d.join("logos"))
 }

@@ -1,24 +1,18 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod canvas;
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod core;
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod dock;
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod flap;
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod logo;
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod names;
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod pixel;
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod sound;
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 mod view;
 
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod platform;
 #[cfg(target_os = "macos")]
 #[path = "mac.rs"]
 mod platform;
@@ -26,14 +20,8 @@ mod platform;
 #[path = "win.rs"]
 mod platform;
 
-#[cfg(any(windows, target_os = "macos"))]
 fn main() {
     platform::run();
-}
-
-#[cfg(not(any(windows, target_os = "macos")))]
-fn main() {
-    eprintln!("Поддерживаются только Windows и macOS");
 }
 
 /// Кадры обоих стилей в файлы: `FRAMES=папка cargo test --release frames`.
