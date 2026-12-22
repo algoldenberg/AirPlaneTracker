@@ -1,6 +1,6 @@
 [package]
 name = "florentin-planes"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 license = "MIT"
 
@@ -31,6 +31,13 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
   "NSResponder", "NSRunningApplication", "NSScreen", "NSSound", "NSStatusBar", "NSStatusBarButton",
   "NSStatusItem", "NSTrackingArea", "NSView", "NSWindow", "NSWorkspace",
 ] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Всё на чистом Rust: один файл без зависимостей от библиотек дистрибутива
+x11rb = { version = "0.14", features = ["randr", "shape"] }
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+libc = "0.2"
 
 [build-dependencies]
 embed-resource = "3"

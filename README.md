@@ -2,14 +2,14 @@
 
 # Florentin Planes
 
-**A tiny airport board for your Windows or Mac desktop.**
+**A tiny airport board for your Windows, Mac or Linux desktop.**
 When a plane flies low over Florentin, Tel Aviv, on its way to land, the board slides out and tells you who it is and where it came from.
 
 <img src="desktop/docs/demo.gif" width="460" alt="The board slides out, the letters flip, and a click opens the details">
 
-### [⬇ Download for Windows](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Setup.exe) &nbsp; · &nbsp; [⬇ Download for Mac](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Mac.zip)
+### [⬇ Download for Windows](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Setup.exe) &nbsp; · &nbsp; [⬇ Download for Mac](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Mac.zip) &nbsp; · &nbsp; [⬇ Download for Linux](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Linux.deb)
 
-Windows 10 or 11 · macOS 11 or newer · free · under 1 MB · [Русская версия](README.ru.md)
+Windows 10 or 11 · macOS 11 or newer · Ubuntu, Mint, Debian and [other Linux](#linux) · free · tiny · [Русская версия](README.ru.md)
 
 **[Install](#how-to-install)** · **[Use](#how-to-use-it)** · **[Questions](#questions)** · **[Privacy](#privacy)** · **[For developers](#for-developers)**
 
@@ -28,7 +28,7 @@ It uses very little memory, hides by itself and can live at any edge of the scre
 
 You don't need to know anything about computers. It takes a couple of minutes.
 
-**[I have Windows](#windows)** · **[I have a Mac](#mac)**
+**[I have Windows](#windows)** · **[I have a Mac](#mac)** · **[I have Linux](#linux)**
 
 ### Windows
 
@@ -64,6 +64,35 @@ From now on it starts by itself together with Windows.
 
 The board slides out with `WAITING FOR PLANES`, and a small plane appears at the top of the screen, near the clock. Done!
 
+### Linux
+
+For 64-bit Intel and AMD computers.
+
+**Ubuntu, Linux Mint, Debian and similar**
+
+**1.** Press **[Download for Linux](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Linux.deb)**. `FlorentinPlanes-Linux.deb` lands in your Downloads folder.
+
+**2.** Double-click it, press **Install** and enter your password.
+
+> Nothing happens on double-click? Open the **Terminal** and paste this line:
+> ```bash
+> sudo apt install ~/Downloads/FlorentinPlanes-Linux.deb
+> ```
+
+**3.** Open the list of applications, find **Florentin Planes** and click it. The board slides out with `WAITING FOR PLANES`. Done!
+
+From now on it starts by itself when you log in.
+
+**Fedora, Arch, openSUSE and any other Linux**
+
+Download **[FlorentinPlanes-Linux.tar.gz](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Linux.tar.gz)** and run this in the Terminal. No administrator password needed:
+
+```bash
+cd ~/Downloads
+tar xzf FlorentinPlanes-Linux.tar.gz
+./FlorentinPlanes/install.sh
+```
+
 ## How to use it
 
 You don't have to do anything. A plane comes, the board slides out for 10 seconds, then hides.
@@ -96,7 +125,7 @@ Classic flipping board or pixel retro, each with its own sounds.
 
 ### All the settings
 
-**Windows:** find the little yellow plane near the clock (it may be hidden behind the **^** arrow) and click it with the **right** mouse button.<br>**Mac:** click the little plane at the top of the screen.
+**Windows:** find the little yellow plane near the clock (it may be hidden behind the **^** arrow) and click it with the **right** mouse button.<br>**Mac:** click the little plane at the top of the screen.<br>**Linux:** click the little yellow plane in the panel. No plane there? Some desktops, such as plain GNOME, hide these icons. Then right-click **Florentin Planes** in the list of applications: the main actions are there too.
 
 | Menu | What it does |
 |---|---|
@@ -126,7 +155,7 @@ Some planes, private and military ones for example, hide where they are going.
 The board will say `UPDATE AVAILABLE`. Click it, download the new file and run it the same way. Your settings stay.
 
 **How do I remove it?**
-**Windows:** Settings → Apps → Installed apps → Florentin Planes → Uninstall.<br>**Mac:** turn off **Start at login** in the menu, choose **Quit**, then drag the app from Applications to the Trash.
+**Windows:** Settings → Apps → Installed apps → Florentin Planes → Uninstall.<br>**Mac:** turn off **Start at login** in the menu, choose **Quit**, then drag the app from Applications to the Trash.<br>**Linux:** `sudo apt remove florentin-planes`, or `./FlorentinPlanes/install.sh --remove` if you used the archive.
 
 **My antivirus doesn't like it.**
 That happens with new unsigned programs. If you are not sure, don't run it, and [tell me about it](https://github.com/algoldenberg/AirPlaneTracker/issues).
@@ -147,7 +176,7 @@ This repository holds the whole project: the server that watches the sky, the we
 
 | Folder | What is inside |
 |---|---|
-| [`desktop/`](desktop) | Florentin Planes for Windows and Mac: Rust, no webview. [Build and release notes](desktop/DEVELOPMENT.md) (in Russian) |
+| [`desktop/`](desktop) | Florentin Planes for Windows, Mac and Linux: Rust, no webview. [Build and release notes](desktop/DEVELOPMENT.md) (in Russian) |
 | [`services/tracker`](services/tracker) | Polls Flightradar24 every 5 seconds and keeps flights in Redis (Python) |
 | [`services/api`](services/api) | REST API (FastAPI) |
 | [`services/bot`](services/bot) | Telegram bot |

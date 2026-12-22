@@ -2,14 +2,14 @@
 
 # Florentin Planes
 
-**Маленькое аэропортное табло для Windows и Mac.**
+**Маленькое аэропортное табло для Windows, Mac и Linux.**
 Когда над Флорентином в Тель-Авиве самолёт заходит на посадку, табло выезжает и показывает, что это за рейс и откуда он летит.
 
 <img src="desktop/docs/demo.gif" width="460" alt="Табло выезжает, буквы перелистываются, по клику открываются подробности">
 
-### [⬇ Скачать для Windows](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Setup.exe) &nbsp; · &nbsp; [⬇ Скачать для Mac](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Mac.zip)
+### [⬇ Скачать для Windows](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Setup.exe) &nbsp; · &nbsp; [⬇ Скачать для Mac](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Mac.zip) &nbsp; · &nbsp; [⬇ Скачать для Linux](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Linux.deb)
 
-Windows 10 или 11 · macOS 11 и новее · бесплатно · меньше 1 МБ · [English version](README.md)
+Windows 10 или 11 · macOS 11 и новее · Ubuntu, Mint, Debian и [другие Linux](#linux) · бесплатно · весит пару мегабайт · [English version](README.md)
 
 **[Установка](#как-установить)** · **[Как пользоваться](#как-пользоваться)** · **[Вопросы](#вопросы)** · **[Приватность](#приватность)** · **[Для разработчиков](#для-разработчиков)**
 
@@ -28,7 +28,7 @@ Windows 10 или 11 · macOS 11 и новее · бесплатно · мень
 
 Разбираться в компьютерах не нужно. Это займёт пару минут.
 
-**[У меня Windows](#windows)** · **[У меня Mac](#mac)**
+**[У меня Windows](#windows)** · **[У меня Mac](#mac)** · **[У меня Linux](#linux)**
 
 ### Windows
 
@@ -64,6 +64,34 @@ Windows 10 или 11 · macOS 11 и новее · бесплатно · мень
 
 Выедет табло `WAITING FOR PLANES`, а наверху экрана, рядом с часами, появится маленький самолётик. Готово!
 
+### Linux
+
+Для 64-битных компьютеров с процессором Intel или AMD.
+
+**Ubuntu, Linux Mint, Debian и похожие**
+
+**1.** Нажми **[Скачать для Linux](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Linux.deb)**. В папке «Загрузки» появится файл `FlorentinPlanes-Linux.deb`.
+
+**2.** Открой его двойным кликом, нажми **«Установить»** и введи свой пароль.
+
+> По двойному клику ничего не происходит? Открой **Терминал**, перейди в папку, куда скачался файл, и вставь эту строку:
+> ```bash
+> sudo apt install ./FlorentinPlanes-Linux.deb
+> ```
+
+**3.** Открой список приложений, найди **Florentin Planes** и нажми на него. Выедет табло с надписью `WAITING FOR PLANES`. Готово!
+
+Дальше программа будет сама включаться при входе в систему.
+
+**Fedora, Arch, openSUSE и любой другой Linux**
+
+Скачай **[FlorentinPlanes-Linux.tar.gz](https://github.com/algoldenberg/AirPlaneTracker/releases/latest/download/FlorentinPlanes-Linux.tar.gz)** и выполни в Терминале в папке с файлом. Пароль администратора не нужен:
+
+```bash
+tar xzf FlorentinPlanes-Linux.tar.gz
+./FlorentinPlanes/install.sh
+```
+
 ## Как пользоваться
 
 Ничего делать не нужно. Прилетел самолёт, табло выехало на 10 секунд и спряталось.
@@ -96,7 +124,7 @@ Windows 10 или 11 · macOS 11 и новее · бесплатно · мень
 
 ### Все настройки
 
-**Windows:** найди маленький жёлтый самолётик возле часов (он может прятаться за стрелкой **^**) и нажми на него **правой** кнопкой мыши.<br>**Mac:** нажми на самолётик наверху экрана.
+**Windows:** найди маленький жёлтый самолётик возле часов (он может прятаться за стрелкой **^**) и нажми на него **правой** кнопкой мыши.<br>**Mac:** нажми на самолётик наверху экрана.<br>**Linux:** нажми на жёлтый самолётик на панели. Его нет? Некоторые рабочие столы, например чистый GNOME, прячут такие значки. Тогда нажми правой кнопкой на **Florentin Planes** в списке приложений: главные действия есть и там.
 
 | Пункт меню | Что делает |
 |---|---|
@@ -126,7 +154,7 @@ Windows 10 или 11 · macOS 11 и новее · бесплатно · мень
 На табло появится `UPDATE AVAILABLE`. Кликни по нему, скачай новый файл и запусти так же. Настройки сохранятся.
 
 **Как удалить?**
-**Windows:** Параметры → Приложения → Установленные приложения → Florentin Planes → Удалить.<br>**Mac:** сними галочку **Start at login** в меню, нажми **Quit** и перетащи программу из «Программ» в Корзину.
+**Windows:** Параметры → Приложения → Установленные приложения → Florentin Planes → Удалить.<br>**Mac:** сними галочку **Start at login** в меню, нажми **Quit** и перетащи программу из «Программ» в Корзину.<br>**Linux:** `sudo apt remove florentin-planes` или `./FlorentinPlanes/install.sh --remove`, если ставил из архива.
 
 **Антивирус ругается.**
 С новыми программами без подписи так бывает. Если сомневаешься, не запускай и [напиши мне](https://github.com/algoldenberg/AirPlaneTracker/issues).
@@ -147,7 +175,7 @@ Windows 10 или 11 · macOS 11 и новее · бесплатно · мень
 
 | Папка | Что внутри |
 |---|---|
-| [`desktop/`](desktop) | Florentin Planes для Windows и Mac: Rust, без webview. [Сборка и релизы](desktop/DEVELOPMENT.md) |
+| [`desktop/`](desktop) | Florentin Planes для Windows, Mac и Linux: Rust, без webview. [Сборка и релизы](desktop/DEVELOPMENT.md) |
 | [`services/tracker`](services/tracker) | Раз в 5 секунд опрашивает Flightradar24 и складывает рейсы в Redis (Python) |
 | [`services/api`](services/api) | REST API (FastAPI) |
 | [`services/bot`](services/bot) | Telegram-бот |

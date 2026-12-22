@@ -1,0 +1,36 @@
+[Desktop Entry]
+Type=Application
+Name=Florentin Planes
+Comment=A tiny airport board that shows planes flying over Florentin
+Comment[ru]=Маленькое аэропортное табло с самолётами над Флорентином
+Exec=florentin-planes
+Icon=florentin-planes
+Terminal=false
+Categories=Utility;
+Keywords=flight;plane;airport;самолёт;
+StartupNotify=false
+Actions=Last;Style;Bigger;Smaller;Sound;Quit;
+
+[Desktop Action Last]
+Name=Last plane
+Exec=florentin-planes --last
+
+[Desktop Action Style]
+Name=Switch style
+Exec=florentin-planes --style
+
+[Desktop Action Bigger]
+Name=Bigger
+Exec=florentin-planes --bigger
+
+[Desktop Action Smaller]
+Name=Smaller
+Exec=florentin-planes --smaller
+
+[Desktop Action Sound]
+Name=Sound on or off
+Exec=florentin-planes --sound
+
+[Desktop Action Quit]
+Name=Quit
+Exec=florentin-planes --quit

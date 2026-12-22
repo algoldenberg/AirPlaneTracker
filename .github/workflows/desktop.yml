@@ -1,6 +1,6 @@
 name: Florentin Planes
 
-# Опубликованный релиз с тегом desktop-v1.2.3 получает файлы для Windows и Mac.
+# Опубликованный релиз с тегом desktop-v1.2.3 получает файлы для Windows, Mac и Linux.
 # Пуш в ветку desktop-build - только сборка и проверка. Деплой сайта этот файл не трогает.
 on:
   release:
@@ -64,3 +64,22 @@ jobs:
         with: { name: mac, path: "desktop/dist/*.zip\ndesktop/shots/*" }
       - if: env.TAG != ''
         run: gh release upload "$TAG" dist/FlorentinPlanes-Mac.zip --clobber -R "$GITHUB_REPOSITORY"
+
+  linux:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'desktop-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools xvfb openbox picom xdotool imagemagick x11-xserver-utils
+      - run: ./bundle-linux.sh
+      - name: Try it
+        run: |
+          sudo dpkg -i dist/FlorentinPlanes-Linux.deb
+          ./ci/smoke-linux.sh florentin-planes
+          sudo dpkg -r florentin-planes
+          if command -v florentin-planes; then echo "not removed"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: linux, path: "desktop/dist/*.deb\ndesktop/dist/*.tar.gz\ndesktop/shots/*" }
+      - if: env.TAG != ''
+        run: gh release upload "$TAG" dist/FlorentinPlanes-Linux.deb dist/FlorentinPlanes-Linux.tar.gz --clobber -R "$GITHUB_REPOSITORY"
