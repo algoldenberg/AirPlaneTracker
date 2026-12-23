@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, F
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton, FSInputFile
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import CommandStart
 
 load_dotenv()
@@ -24,6 +25,7 @@ API_URL       = os.getenv("API_URL", "http://api:8000")
 DB_PATH       = os.getenv("DB_PATH", "/data/flights.db")
 POLL_INTERVAL = 10
 OREF_INTERVAL = 5
+PAGE_SIZE     = 25  # рейсов на странице истории: весь список не влезает в лимит Telegram (4096 символов)
 
 TARGET_AREAS = [
     "תל אביב - דרום",
@@ -137,18 +139,15 @@ def history_keyboard() -> InlineKeyboardMarkup:
     ])
 
 
-async def send_history(chat_id: int):
-    async with aiohttp.ClientSession() as session:
-        async with session.get(f"{API_URL}/flights/history") as resp:
-            data = await resp.json()
+def history_page(flights: list[dict], page: int) -> tuple[str, InlineKeyboardMarkup]:
+    pages = max(1, (len(flights) + PAGE_SIZE - 1) // PAGE_SIZE)
+    page  = min(max(page, 0), pages - 1)
 
-    flights = data.get("flights", [])
-    if not flights:
-        await bot.send_message(chat_id, "📭 История пуста")
-        return
-
-    lines = [f"📋 *История за 24 часа* — {len(flights)} рейсов\n"]
-    for f in flights:
+    title = f"📋 *История за 24 часа* — рейсов: {len(flights)}"
+    if pages > 1:
+        title += f", страница {page + 1} из {pages}"
+    lines = [title + "\n"]
+    for f in flights[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
         t           = format_time(f.get("updated_at", ""))
         origin      = f.get("origin") or "???"
         destination = f.get("destination") or "???"
@@ -158,7 +157,19 @@ async def send_history(chat_id: int):
         alt_str     = f"{alt:,} ft" if alt else "—"
         lines.append(f"*{callsign}* {origin}→{destination} {aircraft} {alt_str} `{t}`")
 
-    await bot.send_message(chat_id, "\n".join(lines), parse_mode="Markdown")
+    nav = []
+    if page > 0:
+        nav.append(InlineKeyboardButton(text="◀ Новее", callback_data=f"history:{page - 1}"))
+    if page < pages - 1:
+        nav.append(InlineKeyboardButton(text="Раньше ▶", callback_data=f"history:{page + 1}"))
+    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=[nav] if nav else [])
+
+
+async def fetch_history() -> list[dict]:
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+        async with session.get(f"{API_URL}/flights/history") as resp:
+            resp.raise_for_status()
+            return (await resp.json()).get("flights", [])
 
 
 async def send_to_all(photo_path: str, caption: str):
@@ -193,10 +204,36 @@ async def cmd_start(message: Message):
     )
 
 
-@dp.callback_query(F.data == "history")
+@dp.callback_query(F.data.regexp(r"^history(:\d+)?$"))
 async def show_history(callback: CallbackQuery):
-    await send_history(callback.message.chat.id)
-    await callback.answer()
+    # Сразу снимаем «часики» с кнопки, чтобы она не зависала, если дальше что-то пойдёт не так
+    try:
+        await callback.answer()
+    except Exception as e:
+        log.warning(f"Callback answer error: {e}")
+
+    chat_id = callback.from_user.id if callback.message is None else callback.message.chat.id
+    _, _, page = callback.data.partition(":")
+    try:
+        flights = await fetch_history()
+        if not flights:
+            await bot.send_message(chat_id, "📭 История пуста")
+            return
+        text, keyboard = history_page(flights, int(page or 0))
+        if page:  # листаем: меняем то же сообщение
+            await bot.edit_message_text(
+                text, chat_id=chat_id, message_id=callback.message.message_id,
+                parse_mode="Markdown", reply_markup=keyboard,
+            )
+        else:
+            await bot.send_message(chat_id, text, parse_mode="Markdown", reply_markup=keyboard)
+    except TelegramBadRequest as e:
+        if "message is not modified" not in str(e):  # двойное нажатие
+            log.error(f"History error: {e}")
+            await bot.send_message(chat_id, "Не получилось показать историю. Попробуй ещё раз чуть позже.")
+    except Exception as e:
+        log.error(f"History error: {type(e).__name__}: {e}")
+        await bot.send_message(chat_id, "Не получилось показать историю. Попробуй ещё раз чуть позже.")
 
 
 # ── Loops ─────────────────────────────────────────────────────────────────────
