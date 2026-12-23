@@ -162,7 +162,8 @@ def history_page(flights: list[dict], page: int) -> tuple[str, InlineKeyboardMar
         nav.append(InlineKeyboardButton(text="◀ Новее", callback_data=f"history:{page - 1}"))
     if page < pages - 1:
         nav.append(InlineKeyboardButton(text="Раньше ▶", callback_data=f"history:{page + 1}"))
-    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=[nav] if nav else [])
+    close = [InlineKeyboardButton(text="✖ Закрыть историю", callback_data="history:close")]
+    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=([nav] if nav else []) + [close])
 
 
 async def fetch_history() -> list[dict]:
@@ -202,6 +203,25 @@ async def cmd_start(message: Message):
         parse_mode="Markdown",
         reply_markup=history_keyboard(),
     )
+
+
+@dp.callback_query(F.data == "history:close")
+async def close_history(callback: CallbackQuery):
+    try:
+        await callback.answer()
+    except Exception as e:
+        log.warning(f"Callback answer error: {e}")
+    if callback.message is None:
+        return
+    where = {"chat_id": callback.message.chat.id, "message_id": callback.message.message_id}
+    try:
+        await bot.delete_message(**where)
+    except TelegramBadRequest:
+        # Сообщения старше 48 часов Telegram удалять не даёт - тогда просто сворачиваем
+        try:
+            await bot.edit_message_text("📋 История закрыта", **where)
+        except TelegramBadRequest as e:  # уже удалено или свёрнуто
+            log.warning(f"Close history error: {e}")
 
 
 @dp.callback_query(F.data.regexp(r"^history(:\d+)?$"))
